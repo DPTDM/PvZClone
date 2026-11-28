@@ -18,10 +18,10 @@ public class GamePanel extends JPanel implements ActionListener {
     // ---- Grid constants aligned to the lawn brick pattern ----
     public static final int GRID_ROWS = 5;
     public static final int GRID_COLS = 9;
-    public static final int GRID_X_OFFSET = 75;
-    public static final int GRID_Y_OFFSET = 150;
-    public static final int GRID_CELL_W = 83;
-    public static final int GRID_CELL_H = 76;
+    public static final int GRID_X_OFFSET = 173;
+    public static final int GRID_Y_OFFSET = 156;
+    public static final int GRID_CELL_W = 63;
+    public static final int GRID_CELL_H = 79;
 
     private final GameWindow gameWindow;
     private final TopBar topBar;
