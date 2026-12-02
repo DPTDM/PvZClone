@@ -157,6 +157,14 @@ public class GameWindow extends JFrame {
     }
 
     /**
+     * Ends the match on both lawns when a zombie breaches either side.
+     */
+    public void triggerGameOver(LawnSide losingSide) {
+        normalGamePanel.triggerGameOver(losingSide);
+        mirroredGamePanel.triggerGameOver(losingSide);
+    }
+
+    /**
      * Transfers the active view to the opposite lawn.
      */
     public void toggleLawnSide() {

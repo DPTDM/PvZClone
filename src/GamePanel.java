@@ -59,6 +59,7 @@ public class GamePanel extends JPanel implements ActionListener {
 
     // Game state
     private boolean gameOver = false;
+    private LawnSide losingSide = null;
     private boolean renderingPreview = false;
 
     public GamePanel(GameWindow gameWindow) {
@@ -113,7 +114,7 @@ public class GamePanel extends JPanel implements ActionListener {
 
     public void startGame() {
         lastUpdateTime = System.currentTimeMillis();
-        if (!gameTimer.isRunning()) {
+        if (!gameOver && !gameTimer.isRunning()) {
             gameTimer.start();
         }
     }
@@ -138,6 +139,7 @@ public class GamePanel extends JPanel implements ActionListener {
         zombies.clear();
 
         gameOver = false;
+        losingSide = null;
         elapsedGameMs = 0;
         zombieSpawnTimer = 0;
         surgeTimerMs = 0;
@@ -153,6 +155,16 @@ public class GamePanel extends JPanel implements ActionListener {
 
     public boolean isGameOver() {
         return gameOver;
+    }
+
+    /**
+     * Marks this lawn as lost, stops its loop, and repaints the Game Over overlay.
+     */
+    public void triggerGameOver(LawnSide losingSide) {
+        this.gameOver = true;
+        this.losingSide = losingSide;
+        pauseGame();
+        repaint();
     }
 
     public TopBar getTopBar() {
@@ -233,17 +245,35 @@ public class GamePanel extends JPanel implements ActionListener {
     }
 
     public boolean hasZombieAhead(int row, int col) {
+        return getNearestZombieAhead(row, col) != null;
+    }
+
+    public Zombie getNearestZombieAhead(int row, int col) {
         int[] pos = getCellPosition(row, col);
         int dir = lawnSide.getProjectileDirection();
+        double edgeX = dir >= 0 ? pos[0] : (pos[0] + GRID_CELL_W);
+        return getNearestZombieAheadOfX(row, edgeX, dir);
+    }
+
+    public Zombie getNearestZombieAheadOfX(int row, double edgeX, int dir) {
+        int panelWidth = getWidth() > 0 ? getWidth() : GameWindow.CANVAS_WIDTH;
         int zombieDrawSize = (int) (GRID_CELL_H * 0.9);
+        Zombie nearest = null;
         for (Zombie z : zombies) {
-            if (z.getRow() == row && !z.isDead()) {
-                if (dir >= 0 ? (z.getX() + zombieDrawSize >= pos[0]) : (z.getX() <= pos[0] + GRID_CELL_W)) {
-                    return true;
-                }
+            if (z.getRow() != row || z.isDead()) {
+                continue;
+            }
+            boolean aheadAndVisible = dir >= 0
+                    ? (z.getX() < panelWidth && z.getX() + zombieDrawSize >= edgeX)
+                    : (z.getX() + zombieDrawSize > 0 && z.getX() <= edgeX);
+            if (!aheadAndVisible) {
+                continue;
+            }
+            if (nearest == null || (dir >= 0 ? z.getX() < nearest.getX() : z.getX() > nearest.getX())) {
+                nearest = z;
             }
         }
-        return false;
+        return nearest;
     }
 
     // ---- Click handling ----
@@ -404,19 +434,23 @@ public class GamePanel extends JPanel implements ActionListener {
 
         // ---- Update projectiles ----
         int panelWidth = getWidth() > 0 ? getWidth() : GameWindow.CANVAS_WIDTH;
+        int panelHeight = getHeight() > 0 ? getHeight() : GameWindow.CANVAS_HEIGHT;
         Iterator<Projectile> projIt = projectiles.iterator();
         while (projIt.hasNext()) {
             Projectile p = projIt.next();
-            p.update(deltaMs);
-            if (p.isOffScreen(panelWidth)) {
+            p.update(this, deltaMs);
+            if (p.isOffScreen(panelWidth, panelHeight)) {
                 projIt.remove();
+                continue;
+            }
+            if (!p.canHit()) {
                 continue;
             }
 
             Rectangle projBounds = p.getBounds();
             boolean hit = false;
             for (Zombie z : zombies) {
-                if (z.getRow() == p.getRow()) {
+                if (z.getRow() == p.getRow() && !z.isDead()) {
                     Rectangle zBounds = z.getBounds(GRID_CELL_H);
                     if (projBounds.intersects(zBounds)) {
                         z.takeDamage(p.getDamage());
@@ -447,8 +481,8 @@ public class GamePanel extends JPanel implements ActionListener {
                     ? z.getX() < gridXOffset - 40
                     : z.getX() + zombieDrawSize > gridXOffset + GRID_COLS * GRID_CELL_W + 40;
             if (reachedHouse) {
-                gameOver = true;
-                break;
+                gameWindow.triggerGameOver(lawnSide);
+                return;
             }
         }
 
@@ -560,7 +594,9 @@ public class GamePanel extends JPanel implements ActionListener {
 
             g2d.setColor(Color.WHITE);
             g2d.setFont(new Font("Arial", Font.PLAIN, 20));
-            String sub = "The zombies reached the wall!";
+            String sub = (losingSide != null && losingSide != lawnSide)
+                    ? "The zombies reached the " + losingSide.getDisplayName() + " wall!"
+                    : "The zombies reached the wall!";
             fm = g2d.getFontMetrics();
             g2d.drawString(sub,
                     (panelW - fm.stringWidth(sub)) / 2,

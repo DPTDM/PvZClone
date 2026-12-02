@@ -46,7 +46,7 @@ public class LawnPreviewPanel extends JPanel {
                 GamePanel target = targetPanelSupplier.get();
                 if (target != null) {
                     String keyText = keyHintSupplier != null ? keyHintSupplier.get() : "SPACE";
-                    setToolTipText("Switch to " + target.getLawnSide().getDisplayName() + " Lawn (" + keyText + ")");
+                    setToolTipText("Switch to " + target.getLawnSide().getDisplayName() + " (" + keyText + ")");
                 }
                 repaint();
             }

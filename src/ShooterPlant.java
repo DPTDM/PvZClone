@@ -60,10 +60,11 @@ public class ShooterPlant extends Plant {
             int[] pos = game.getCellPosition(row, col);
             int cellW = game.getCellWidth();
             int cellH = game.getCellHeight();
-            double projX = dir >= 0 ? (pos[0] + cellW * 0.75) : (pos[0] + cellW * 0.25 - projectileSize);
-            double startY = pos[1] + cellH * 0.35 - projectileSize / 2.0;
-            double targetY = pos[1] + cellH * 0.50 - projectileSize / 2.0;
-            game.addProjectile(new Projectile(projX, startY, targetY, row, dir, damage, projectileSize, projectileImage));
+            double projX = pos[0] + (cellW - projectileSize) / 2.0;
+            double startY = pos[1] + cellH * 0.15 - projectileSize / 2.0;
+            double apexY = startY - Projectile.DEFAULT_RISE_DISTANCE;
+            Zombie target = game.getNearestZombieAhead(row, col);
+            game.addProjectile(new Projectile(projX, startY, apexY, row, dir, damage, projectileSize, projectileImage, target));
         }
     }
 

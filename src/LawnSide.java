@@ -2,8 +2,8 @@
  * Represents which horizontal orientation of the rooftop lawn is active.
  */
 public enum LawnSide {
-    NORMAL("Normal", "/assets/lawn.jpg", "assets/lawn.jpg", 1),
-    MIRRORED("Mirrored", "/assets/lawn_mirrored.jpg", "assets/lawn_mirrored.jpg", -1);
+    NORMAL("Front Lawn", "/assets/lawn.jpg", "assets/lawn.jpg", 1),
+    MIRRORED("Backyard", "/assets/lawn_mirrored.jpg", "assets/lawn_mirrored.jpg", -1);
 
     private final String displayName;
     private final String classpathPath;
