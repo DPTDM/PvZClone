@@ -45,15 +45,20 @@ public class ShooterPlant extends Plant {
             attackAnimTimer = Math.max(0, attackAnimTimer - deltaMs);
         }
 
+        UpgradeManager upgrades = game.getUpgradeManager();
+        long effectiveInterval = upgrades != null ? upgrades.getShooterIntervalMs() : shootIntervalMs;
+        int effectiveDamage = upgrades != null ? upgrades.getProjectileDamage() : damage;
+        int pierceCount = upgrades != null ? upgrades.getProjectilePierce() : 0;
+
         boolean zombieAhead = game.hasZombieAhead(row, col);
         if (!zombieAhead) {
-            shootTimer = Math.min(shootTimer + deltaMs, shootIntervalMs);
+            shootTimer = Math.min(shootTimer + deltaMs, effectiveInterval);
             return;
         }
 
         shootTimer += deltaMs;
-        if (shootTimer >= shootIntervalMs) {
-            shootTimer -= shootIntervalMs;
+        if (shootTimer >= effectiveInterval) {
+            shootTimer -= effectiveInterval;
             attackAnimTimer = ATTACK_ANIM_DURATION_MS;
 
             int dir = game.getLawnSide().getProjectileDirection();
@@ -64,7 +69,9 @@ public class ShooterPlant extends Plant {
             double startY = pos[1] + cellH * 0.15 - projectileSize / 2.0;
             double apexY = startY - Projectile.DEFAULT_RISE_DISTANCE;
             Zombie target = game.getNearestZombieAhead(row, col);
-            game.addProjectile(new Projectile(projX, startY, apexY, row, dir, damage, projectileSize, projectileImage, target));
+            game.addProjectile(new Projectile(
+                    projX, startY, apexY, row, dir, effectiveDamage, projectileSize,
+                    projectileImage, target, pierceCount));
         }
     }
 

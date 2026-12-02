@@ -8,10 +8,12 @@ import java.awt.image.BufferedImage;
  */
 public class SunFlowerPlant extends Plant {
     public static final long CHARGE_INTERVAL = 8000; // 8 seconds to bloom
+    public static final long AUTO_HARVEST_DELAY_MS = 750;
     public static final int SUN_VALUE = 25;
 
     private final BufferedImage bloomImage;
     private long chargeTimer = 0;
+    private long bloomedTimer = 0;
     private boolean bloomed = false;
     private double pulsePhase = 0;
 
@@ -26,15 +28,27 @@ public class SunFlowerPlant extends Plant {
 
     @Override
     public void update(GamePanel game, long deltaMs) {
+        UpgradeManager upgrades = game.getUpgradeManager();
         if (bloomed) {
             pulsePhase += deltaMs / 300.0;
-            return; // Stays bloomed and does not charge until clicked
+            if (upgrades.isAutoHarvestEnabled()) {
+                bloomedTimer += deltaMs;
+                if (bloomedTimer >= AUTO_HARVEST_DELAY_MS) {
+                    int gained = collectSun(upgrades.getMoonlampSunYield());
+                    if (gained > 0) {
+                        game.addCollectedSun(gained);
+                    }
+                }
+            }
+            return; // Stays bloomed until clicked or auto-harvested
         }
 
+        long chargeTarget = upgrades.getMoonlampChargeMs();
         chargeTimer += deltaMs;
-        if (chargeTimer >= CHARGE_INTERVAL) {
-            chargeTimer = CHARGE_INTERVAL;
+        if (chargeTimer >= chargeTarget) {
+            chargeTimer = chargeTarget;
             bloomed = true;
+            bloomedTimer = 0;
             pulsePhase = 0;
         }
     }
@@ -49,12 +63,17 @@ public class SunFlowerPlant extends Plant {
      * @return amount of sun collected (0 if not bloomed)
      */
     public int collectSun() {
+        return collectSun(SUN_VALUE);
+    }
+
+    public int collectSun(int yieldAmount) {
         if (!bloomed) {
             return 0;
         }
         bloomed = false;
         chargeTimer = 0;
-        return SUN_VALUE;
+        bloomedTimer = 0;
+        return yieldAmount;
     }
 
     @Override

@@ -46,5 +46,6 @@ public abstract class Plant {
     public int getCol() { return col; }
     public int getHealth() { return health; }
     public void takeDamage(int amount) { health -= amount; }
+    public void onBitten(GamePanel game, Zombie attacker) {}
     public boolean isDead() { return health <= 0; }
 }

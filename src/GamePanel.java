@@ -13,6 +13,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 
 public class GamePanel extends JPanel implements ActionListener {
     // ---- Grid constants aligned to the lawn brick pattern ----
@@ -78,7 +79,7 @@ public class GamePanel extends JPanel implements ActionListener {
         loadPlantImages();
 
         // Top bar HUD with sun counter, seed slots, shovel, restart, settings, and menu button
-        this.topBar = new TopBar(gameWindow, 6);
+        this.topBar = new TopBar(gameWindow, GameSettings.SLOT_COUNT);
         add(topBar, BorderLayout.NORTH);
 
         // Assign plant types to the first 3 seed slots
@@ -173,6 +174,26 @@ public class GamePanel extends JPanel implements ActionListener {
         return topBar;
     }
 
+    public UpgradeManager getUpgradeManager() {
+        return gameWindow.getUpgradeManager();
+    }
+
+    public void addCollectedSun(int amount) {
+        if (amount > 0) {
+            topBar.setSunCount(topBar.getSunCount() + amount);
+        }
+    }
+
+    public void boostBroccoliHealth(int targetMaxHealth) {
+        for (int r = 0; r < GRID_ROWS; r++) {
+            for (int c = 0; c < GRID_COLS; c++) {
+                if (grid[r][c] instanceof WallNutPlant wall) {
+                    wall.boostMaxHealth(targetMaxHealth);
+                }
+            }
+        }
+    }
+
     public LawnSide getLawnSide() {
         return lawnSide;
     }
@@ -258,11 +279,15 @@ public class GamePanel extends JPanel implements ActionListener {
     }
 
     public Zombie getNearestZombieAheadOfX(int row, double edgeX, int dir) {
+        return getNearestZombieAheadNotHit(row, edgeX, dir, null);
+    }
+
+    public Zombie getNearestZombieAheadNotHit(int row, double edgeX, int dir, Set<Zombie> excluded) {
         int panelWidth = getWidth() > 0 ? getWidth() : GameWindow.CANVAS_WIDTH;
         int zombieDrawSize = (int) (GRID_CELL_H * 0.9);
         Zombie nearest = null;
         for (Zombie z : zombies) {
-            if (z.getRow() != row || z.isDead()) {
+            if (z.getRow() != row || z.isDead() || (excluded != null && excluded.contains(z))) {
                 continue;
             }
             boolean aheadAndVisible = dir >= 0
@@ -310,7 +335,7 @@ public class GamePanel extends JPanel implements ActionListener {
 
         // 4) Harvest bloomed Moonlamp before planting
         if (grid[row][col] instanceof SunFlowerPlant moonlamp && moonlamp.isBloomed()) {
-            int gained = moonlamp.collectSun();
+            int gained = moonlamp.collectSun(gameWindow.getUpgradeManager().getMoonlampSunYield());
             if (gained > 0) {
                 topBar.setSunCount(topBar.getSunCount() + gained);
                 repaint();
@@ -340,7 +365,7 @@ public class GamePanel extends JPanel implements ActionListener {
                 plant = new SunFlowerPlant(row, col, moonlampIdleImage, moonlampBloomImage);
                 break;
             case WALL_NUT:
-                plant = new WallNutPlant(row, col, broccoliImages);
+                plant = new WallNutPlant(row, col, gameWindow.getUpgradeManager().getBroccoliMaxHealth(), broccoliImages);
                 break;
             default:
                 return;
@@ -451,18 +476,17 @@ public class GamePanel extends JPanel implements ActionListener {
             }
 
             Rectangle projBounds = p.getBounds();
-            boolean hit = false;
             for (Zombie z : zombies) {
-                if (z.getRow() == p.getRow() && !z.isDead()) {
+                if (z.getRow() == p.getRow() && !z.isDead() && !p.hasAlreadyHit(z)) {
                     Rectangle zBounds = z.getBounds(GRID_CELL_H);
                     if (projBounds.intersects(zBounds)) {
                         z.takeDamage(p.getDamage());
-                        hit = true;
+                        p.onHitZombie(this, z);
                         break;
                     }
                 }
             }
-            if (hit) {
+            if (p.isExhausted()) {
                 projIt.remove();
             }
         }
@@ -673,6 +697,8 @@ public class GamePanel extends JPanel implements ActionListener {
                 zombieImages.put(type, normalZombie);
             } else if (type == ZombieType.RUNNER && fastZombie != null) {
                 zombieImages.put(type, fastZombie);
+            } else if (type == ZombieType.VAULTER && fastZombie != null) {
+                zombieImages.put(type, tintImage(fastZombie, type.getTintColor(), 0.45f));
             } else if (type == ZombieType.TANK && tankZombie != null) {
                 zombieImages.put(type, tankZombie);
             } else if (baseZombie != null) {

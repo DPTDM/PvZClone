@@ -1,5 +1,7 @@
 import java.awt.*;
 import java.awt.image.BufferedImage;
+import java.util.HashSet;
+import java.util.Set;
 
 public class Projectile {
     public static final int DEFAULT_DAMAGE = 25;
@@ -16,6 +18,8 @@ public class Projectile {
     private double vx, vy;
     private Phase phase;
     private Zombie target;
+    private int remainingHits;
+    private final Set<Zombie> hitZombies = new HashSet<>();
     private final int row; // which lane this projectile is in
     private final int direction; // +1 right, -1 left
     private final int damage;
@@ -25,26 +29,31 @@ public class Projectile {
     private static final double DIVE_SPEED = 420.0; // pixels per second diagonally toward zombie
 
     public Projectile(double x, double y, BufferedImage image) {
-        this(x, y, y, -1, 1, DEFAULT_DAMAGE, SIZE, image, null);
+        this(x, y, y, -1, 1, DEFAULT_DAMAGE, SIZE, image, null, 0);
     }
 
     public Projectile(double x, double y, int row, BufferedImage image) {
-        this(x, y, y, row, 1, DEFAULT_DAMAGE, SIZE, image, null);
+        this(x, y, y, row, 1, DEFAULT_DAMAGE, SIZE, image, null, 0);
     }
 
     public Projectile(double x, double y, int row, int direction, BufferedImage image) {
-        this(x, y, y, row, direction, DEFAULT_DAMAGE, SIZE, image, null);
+        this(x, y, y, row, direction, DEFAULT_DAMAGE, SIZE, image, null, 0);
     }
 
     public Projectile(double x, double y, int row, int direction, int damage, int size, BufferedImage image) {
-        this(x, y, y, row, direction, damage, size, image, null);
+        this(x, y, y, row, direction, damage, size, image, null, 0);
     }
 
     public Projectile(double x, double y, double apexY, int row, int direction, int damage, int size, BufferedImage image) {
-        this(x, y, apexY, row, direction, damage, size, image, null);
+        this(x, y, apexY, row, direction, damage, size, image, null, 0);
     }
 
     public Projectile(double x, double y, double apexY, int row, int direction, int damage, int size, BufferedImage image, Zombie target) {
+        this(x, y, apexY, row, direction, damage, size, image, target, 0);
+    }
+
+    public Projectile(double x, double y, double apexY, int row, int direction, int damage, int size,
+                      BufferedImage image, Zombie target, int pierceCount) {
         this.x = x;
         this.y = y;
         this.apexY = apexY;
@@ -54,6 +63,7 @@ public class Projectile {
         this.size = size;
         this.image = image;
         this.target = target;
+        this.remainingHits = 1 + Math.max(0, pierceCount);
         if (apexY < y) {
             this.phase = Phase.RISING;
             this.vx = 0;
@@ -90,12 +100,12 @@ public class Projectile {
 
     /**
      * Aims the diving velocity vector directly toward the target zombie's center,
-     * falling back to the nearest living zombie ahead if the original target died.
+     * falling back to the nearest living unhit zombie ahead if the current target died.
      */
     private void aimAtTarget(GamePanel game) {
-        if (game != null && (target == null || target.isDead())) {
+        if (game != null && (target == null || target.isDead() || hitZombies.contains(target))) {
             double edgeX = direction >= 0 ? x : (x + size);
-            target = game.getNearestZombieAheadOfX(row, edgeX, direction);
+            target = game.getNearestZombieAheadNotHit(row, edgeX, direction, hitZombies);
         }
         if (target != null && !target.isDead()) {
             int cellH = game != null ? game.getCellHeight() : GamePanel.GRID_CELL_H;
@@ -115,7 +125,33 @@ public class Projectile {
     }
 
     public boolean canHit() {
-        return phase == Phase.DIVING;
+        return phase == Phase.DIVING && remainingHits > 0;
+    }
+
+    public boolean hasAlreadyHit(Zombie z) {
+        return hitZombies.contains(z);
+    }
+
+    /**
+     * Records a hit on a zombie and chains or levels out if pierce hits remain.
+     */
+    public void onHitZombie(GamePanel game, Zombie z) {
+        hitZombies.add(z);
+        remainingHits--;
+        if (remainingHits > 0 && game != null) {
+            double edgeX = direction >= 0 ? x : (x + size);
+            target = game.getNearestZombieAheadNotHit(row, edgeX, direction, hitZombies);
+            if (target != null) {
+                aimAtTarget(game);
+            } else {
+                vx = direction * DIVE_SPEED;
+                vy = 0;
+            }
+        }
+    }
+
+    public boolean isExhausted() {
+        return remainingHits <= 0;
     }
 
     public void draw(Graphics2D g) {

@@ -5,13 +5,19 @@ import java.awt.image.BufferedImage;
  * Defensive Wall-nut plant (broccoli) with 5 health-based visual stages.
  */
 public class WallNutPlant extends Plant {
-    public static final int MAX_HEALTH = 400;
+    public static final int BASE_MAX_HEALTH = 400;
 
+    private int maxHealth;
     private final BufferedImage[] stageImages;
 
     public WallNutPlant(int row, int col, BufferedImage[] stageImages) {
+        this(row, col, BASE_MAX_HEALTH, stageImages);
+    }
+
+    public WallNutPlant(int row, int col, int maxHealth, BufferedImage[] stageImages) {
         super(row, col, (stageImages != null && stageImages.length > 0) ? stageImages[0] : null);
-        this.health = MAX_HEALTH;
+        this.maxHealth = maxHealth;
+        this.health = maxHealth;
         this.stageImages = stageImages;
     }
 
@@ -20,11 +26,30 @@ public class WallNutPlant extends Plant {
         // Passive defensive plant
     }
 
+    @Override
+    public void onBitten(GamePanel game, Zombie attacker) {
+        int thorns = game.getUpgradeManager().getBroccoliThornsDamage();
+        if (thorns > 0 && attacker != null && !attacker.isDead()) {
+            attacker.takeDamage(thorns);
+        }
+    }
+
+    /**
+     * Raises this Broccoli's max health and heals it by the same amount when upgraded.
+     */
+    public void boostMaxHealth(int targetMaxHealth) {
+        if (targetMaxHealth > maxHealth) {
+            int bonus = targetMaxHealth - maxHealth;
+            maxHealth = targetMaxHealth;
+            health += bonus;
+        }
+    }
+
     private BufferedImage getActiveImage() {
         if (stageImages == null || stageImages.length == 0) {
             return image;
         }
-        double ratio = (double) health / MAX_HEALTH;
+        double ratio = (double) health / maxHealth;
         int index;
         if (ratio > 0.80) {
             index = 0;

@@ -40,7 +40,7 @@ public class GameSettings {
         }
     }
 
-    public static final int SLOT_COUNT = 6;
+    public static final int SLOT_COUNT = 3;
     private static final int[] STARTING_SUN_OPTIONS = {50, 100, 150, 200};
 
     private int switchLawnKey;

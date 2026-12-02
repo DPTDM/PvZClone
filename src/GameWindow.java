@@ -12,6 +12,7 @@ public class GameWindow extends JFrame {
     public static final int CANVAS_HEIGHT = 577;
 
     private final GameSettings settings = new GameSettings();
+    private final UpgradeManager upgradeManager = new UpgradeManager();
     private final CardLayout cardLayout;
     private final JPanel containerPanel;
     private final SettingsPanel settingsPanel;
@@ -52,6 +53,10 @@ public class GameWindow extends JFrame {
 
     public GameSettings getSettings() {
         return settings;
+    }
+
+    public UpgradeManager getUpgradeManager() {
+        return upgradeManager;
     }
 
     public LawnSide getLawnSide() {
@@ -172,12 +177,44 @@ public class GameWindow extends JFrame {
     }
 
     /**
+     * Purchases a global upgrade using the shared sun pool across both lawns.
+     */
+    public void purchaseUpgrade(UpgradeManager.UpgradeType type) {
+        if (type == null || normalGamePanel.isGameOver() || mirroredGamePanel.isGameOver()) {
+            return;
+        }
+        TopBar activeBar = getActiveGamePanel().getTopBar();
+        int cost = upgradeManager.getNextCost(type);
+        if (activeBar.getSunCount() < cost) {
+            return;
+        }
+        int prevBroccoliMaxHp = upgradeManager.getBroccoliMaxHealth();
+        upgradeManager.purchase(type);
+        if (type == UpgradeManager.UpgradeType.BROCCOLI) {
+            int newMaxHp = upgradeManager.getBroccoliMaxHealth();
+            if (newMaxHp > prevBroccoliMaxHp) {
+                normalGamePanel.boostBroccoliHealth(newMaxHp);
+                mirroredGamePanel.boostBroccoliHealth(newMaxHp);
+            }
+        }
+        activeBar.setSunCount(activeBar.getSunCount() - cost);
+        refreshUpgrades();
+    }
+
+    public void refreshUpgrades() {
+        normalGamePanel.getTopBar().updateAffordability();
+        mirroredGamePanel.getTopBar().updateAffordability();
+    }
+
+    /**
      * Resets both lawns and starts a fresh match from the Normal lawn.
      */
     public void restartGame() {
+        upgradeManager.reset();
         int startingSun = settings.getStartingSun();
         normalGamePanel.resetGame(startingSun);
         mirroredGamePanel.resetGame(startingSun);
+        refreshUpgrades();
         matchStarted = true;
         showGame(LawnSide.NORMAL);
     }

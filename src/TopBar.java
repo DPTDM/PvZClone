@@ -10,6 +10,7 @@ public class TopBar extends JPanel {
     private final JPanel shovelBox;
     private final JLabel shovelIcon;
     private final List<SeedSlot> seedSlots = new ArrayList<>();
+    private final List<UpgradeSlot> upgradeSlots = new ArrayList<>();
     private int selectedSlotIndex = -1;
     private boolean shovelSelected = false;
     private boolean shovelHovered = false;
@@ -68,6 +69,21 @@ public class TopBar extends JPanel {
             SeedSlot slot = new SeedSlot(index, () -> onSlotClicked(index));
             seedSlots.add(slot);
             seedBankPanel.add(slot);
+        }
+
+        // Separator between seed slots and global upgrades
+        JSeparator upgradeSep = new JSeparator(SwingConstants.VERTICAL);
+        upgradeSep.setPreferredSize(new Dimension(2, 50));
+        upgradeSep.setForeground(new Color(80, 80, 80));
+        seedBankPanel.add(upgradeSep);
+
+        // Global Upgrade Slots (finite milestones + infinite endgame scaling)
+        UpgradeManager upgradeManager = gameWindow.getUpgradeManager();
+        for (UpgradeManager.UpgradeType upgradeType : UpgradeManager.UpgradeType.values()) {
+            UpgradeSlot upgradeSlot = new UpgradeSlot(upgradeType, upgradeManager,
+                    () -> gameWindow.purchaseUpgrade(upgradeType));
+            upgradeSlots.add(upgradeSlot);
+            seedBankPanel.add(upgradeSlot);
         }
 
         add(seedBankPanel, BorderLayout.WEST);
@@ -171,6 +187,9 @@ public class TopBar extends JPanel {
             if (type != null) {
                 slot.setAffordable(sunCount >= type.getSunCost());
             }
+        }
+        for (UpgradeSlot slot : upgradeSlots) {
+            slot.refreshState(sunCount);
         }
     }
 

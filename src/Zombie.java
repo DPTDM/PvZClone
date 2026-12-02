@@ -65,6 +65,7 @@ public class Zombie {
                 Plant plant = game.getPlantAt(row, eatingCol);
                 if (plant != null) {
                     plant.takeDamage(type.getEatDamage());
+                    plant.onBitten(game, this);
                 } else {
                     eating = false;
                     eatingCol = -1;
@@ -86,7 +87,9 @@ public class Zombie {
                         ? x <= pos[0] + game.getCellWidth()
                         : x + drawSize >= pos[0];
                 if (reachedPlant) {
-                    if (type.canVault() && !hasVaulted) {
+                    boolean blockedByWard = (plant instanceof WallNutPlant)
+                            && game.getUpgradeManager().isBroccoliAntiPhaseUnlocked();
+                    if (type.canVault() && !hasVaulted && !blockedByWard) {
                         hasVaulted = true;
                         vaulting = true;
                         vaultTimer = 0;
@@ -117,38 +120,39 @@ public class Zombie {
 
     public void draw(Graphics2D g, int cellH) {
         double bobOffset = eating || vaulting ? 0 : Math.sin(bobPhase) * 3;
-        double vaultArcOffset = 0;
-        if (vaulting) {
-            double progress = Math.min(1.0, (double) vaultTimer / VAULT_DURATION_MS);
-            vaultArcOffset = -32.0 * Math.sin(Math.PI * progress);
-        }
-
+        // Ghost vaulter glides straight through plants instead of hopping overhead
         int drawSize = getDrawSize(cellH);
         int drawX = (int) x;
-        int drawY = (int) (y + (cellH - drawSize) / 2.0 + bobOffset + vaultArcOffset);
+        int drawY = (int) (y + (cellH - drawSize) / 2.0 + bobOffset);
+
+        Graphics2D g2d = (Graphics2D) g.create();
+        if (vaulting) {
+            g2d.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.38f));
+        }
 
         if (image != null) {
             if (direction < 0) {
-                g.drawImage(image, drawX, drawY, drawSize, drawSize, null);
+                g2d.drawImage(image, drawX, drawY, drawSize, drawSize, null);
             } else {
                 // Flip horizontally on mirrored lawn so zombie faces toward the plants
-                g.drawImage(image, drawX + drawSize, drawY, drawX, drawY + drawSize,
+                g2d.drawImage(image, drawX + drawSize, drawY, drawX, drawY + drawSize,
                         0, 0, image.getWidth(), image.getHeight(), null);
             }
         } else {
             Color fallback = type.getTintColor() != null ? type.getTintColor() : new Color(140, 60, 60);
-            g.setColor(new Color(fallback.getRed(), fallback.getGreen(), fallback.getBlue(), 215));
-            g.fillRoundRect(drawX, drawY, drawSize, drawSize, 8, 8);
+            g2d.setColor(new Color(fallback.getRed(), fallback.getGreen(), fallback.getBlue(), 215));
+            g2d.fillRoundRect(drawX, drawY, drawSize, drawSize, 8, 8);
         }
 
-        // Color-coded outline for quick variant identification
-        if (type.getTintColor() != null) {
-            Stroke prevStroke = g.getStroke();
-            g.setColor(type.getTintColor());
-            g.setStroke(new BasicStroke(2f));
-            g.drawRect(drawX, drawY, drawSize, drawSize);
-            g.setStroke(prevStroke);
+        // Color-coded outline for tinted placeholder variants (skip for spectral ghost vaulter)
+        if (type.getTintColor() != null && type != ZombieType.VAULTER) {
+            Stroke prevStroke = g2d.getStroke();
+            g2d.setColor(type.getTintColor());
+            g2d.setStroke(new BasicStroke(2f));
+            g2d.drawRect(drawX, drawY, drawSize, drawSize);
+            g2d.setStroke(prevStroke);
         }
+        g2d.dispose();
 
         // Health bar above zombie
         int barWidth = drawSize;
