@@ -213,10 +213,11 @@ public class GameSettings {
             return ZombieType.CHOMPER;
         }
 
-        if (roll < 35) return ZombieType.NORMAL;
-        if (roll < 60) return ZombieType.RUNNER;
-        if (roll < 80) return ZombieType.CHOMPER;
-        return ZombieType.VAULTER;
+        if (roll < 30) return ZombieType.NORMAL;
+        if (roll < 52) return ZombieType.RUNNER;
+        if (roll < 70) return ZombieType.CHOMPER;
+        if (roll < 85) return ZombieType.VAULTER;
+        return ZombieType.TANK;
     }
 
     /**

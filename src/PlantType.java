@@ -1,7 +1,7 @@
 public enum PlantType {
-    SHOOTER("P1", 100, "p1.jpg"),
+    SHOOTER("Moonflower", 100, "moonflower_idle.png"),
     SUNFLOWER("Moonlamp", 50, "moonlamp_bloom.png"),
-    LITE_SHOOTER("P1 Lite", 50, "p1.jpg");
+    WALL_NUT("Wall-nut", 50, "broccoli_idle1.png");
 
     private final String displayName;
     private final int sunCost;

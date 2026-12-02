@@ -49,10 +49,12 @@ public class GamePanel extends JPanel implements ActionListener {
     private long waveBannerTimerMs = 0;
 
     // Plant and zombie images
-    private BufferedImage p1Image;
-    private BufferedImage p1LiteImage;
+    private BufferedImage moonflowerIdleImage;
+    private BufferedImage moonflowerAttackImage;
+    private BufferedImage moonflowerProjectileImage;
     private BufferedImage moonlampIdleImage;
     private BufferedImage moonlampBloomImage;
+    private final BufferedImage[] broccoliImages = new BufferedImage[5];
     private final Map<ZombieType, BufferedImage> zombieImages = new EnumMap<>(ZombieType.class);
 
     // Game state
@@ -79,9 +81,9 @@ public class GamePanel extends JPanel implements ActionListener {
         add(topBar, BorderLayout.NORTH);
 
         // Assign plant types to the first 3 seed slots
-        topBar.assignPlantType(0, PlantType.SHOOTER, p1Image);
+        topBar.assignPlantType(0, PlantType.SHOOTER, moonflowerIdleImage);
         topBar.assignPlantType(1, PlantType.SUNFLOWER, moonlampBloomImage);
-        topBar.assignPlantType(2, PlantType.LITE_SHOOTER, p1LiteImage);
+        topBar.assignPlantType(2, PlantType.WALL_NUT, broccoliImages[0]);
         topBar.updateAffordability();
 
         // Bottom-corner live preview of the opposite lawn (bottom-right on normal, bottom-left on mirrored)
@@ -230,6 +232,20 @@ public class GamePanel extends JPanel implements ActionListener {
         return null;
     }
 
+    public boolean hasZombieAhead(int row, int col) {
+        int[] pos = getCellPosition(row, col);
+        int dir = lawnSide.getProjectileDirection();
+        int zombieDrawSize = (int) (GRID_CELL_H * 0.9);
+        for (Zombie z : zombies) {
+            if (z.getRow() == row && !z.isDead()) {
+                if (dir >= 0 ? (z.getX() + zombieDrawSize >= pos[0]) : (z.getX() <= pos[0] + GRID_CELL_W)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     // ---- Click handling ----
 
     private void handleClick(int px, int py) {
@@ -286,13 +302,13 @@ public class GamePanel extends JPanel implements ActionListener {
         Plant plant;
         switch (type) {
             case SHOOTER:
-                plant = new ShooterPlant(row, col, p1Image);
+                plant = new ShooterPlant(row, col, moonflowerIdleImage, moonflowerAttackImage, moonflowerProjectileImage);
                 break;
             case SUNFLOWER:
                 plant = new SunFlowerPlant(row, col, moonlampIdleImage, moonlampBloomImage);
                 break;
-            case LITE_SHOOTER:
-                plant = new ShooterPlant(row, col, 60, 2200L, 12, 20, p1LiteImage);
+            case WALL_NUT:
+                plant = new WallNutPlant(row, col, broccoliImages);
                 break;
             default:
                 return;
@@ -600,13 +616,27 @@ public class GamePanel extends JPanel implements ActionListener {
     }
 
     private void loadPlantImages() {
-        p1Image = loadImage("/assets/p1.jpg", "assets/p1.jpg");
-        p1LiteImage = p1Image != null ? tintImage(p1Image, new Color(95, 225, 210), 0.45f) : null;
+        moonflowerIdleImage = loadImage("/assets/moonflower_idle.png", "assets/moonflower_idle.png");
+        moonflowerAttackImage = loadImage("/assets/moonflower_attack.png", "assets/moonflower_attack.png");
+        moonflowerProjectileImage = loadImage("/assets/moonflower_projectile.png", "assets/moonflower_projectile.png");
         moonlampIdleImage = loadImage("/assets/moonlamp_idle.png", "assets/moonlamp_idle.png");
         moonlampBloomImage = loadImage("/assets/moonlamp_bloom.png", "assets/moonlamp_bloom.png");
+        for (int i = 0; i < broccoliImages.length; i++) {
+            String file = "broccoli_idle" + (i + 1) + ".png";
+            broccoliImages[i] = loadImage("/assets/" + file, "assets/" + file);
+        }
+        BufferedImage normalZombie = loadImage("/assets/Normal_zombie.png", "assets/Normal_zombie.png");
+        BufferedImage fastZombie = loadImage("/assets/Fast_zombie.png", "assets/Fast_zombie.png");
+        BufferedImage tankZombie = loadImage("/assets/Tank_zombie.png", "assets/Tank_zombie.png");
         BufferedImage baseZombie = loadImage("/assets/zombie.jpg", "assets/zombie.jpg");
-        if (baseZombie != null) {
-            for (ZombieType type : ZombieType.values()) {
+        for (ZombieType type : ZombieType.values()) {
+            if (type == ZombieType.NORMAL && normalZombie != null) {
+                zombieImages.put(type, normalZombie);
+            } else if (type == ZombieType.RUNNER && fastZombie != null) {
+                zombieImages.put(type, fastZombie);
+            } else if (type == ZombieType.TANK && tankZombie != null) {
+                zombieImages.put(type, tankZombie);
+            } else if (baseZombie != null) {
                 zombieImages.put(type, type.getTintColor() == null
                         ? baseZombie
                         : tintImage(baseZombie, type.getTintColor(), 0.45f));

@@ -1,24 +1,39 @@
+import java.awt.*;
 import java.awt.image.BufferedImage;
 
 public class ShooterPlant extends Plant {
     private static final long DEFAULT_SHOOT_INTERVAL = 2000L; // 2 seconds
+    private static final long ATTACK_ANIM_DURATION_MS = 500L;
 
     private final long shootIntervalMs;
     private final int damage;
     private final int projectileSize;
+    private final BufferedImage attackImage;
+    private final BufferedImage projectileImage;
     private long shootTimer = 0;
+    private long attackAnimTimer = 0;
 
-    public ShooterPlant(int row, int col, BufferedImage image) {
-        this(row, col, 100, DEFAULT_SHOOT_INTERVAL, Projectile.DEFAULT_DAMAGE, Projectile.SIZE, image);
+    public ShooterPlant(int row, int col, BufferedImage idleImage) {
+        this(row, col, 100, DEFAULT_SHOOT_INTERVAL, Projectile.DEFAULT_DAMAGE,
+                Projectile.SIZE, idleImage, idleImage, idleImage);
+    }
+
+    public ShooterPlant(int row, int col, BufferedImage idleImage,
+                        BufferedImage attackImage, BufferedImage projectileImage) {
+        this(row, col, 100, DEFAULT_SHOOT_INTERVAL, Projectile.DEFAULT_DAMAGE,
+                Projectile.SIZE, idleImage, attackImage, projectileImage);
     }
 
     public ShooterPlant(int row, int col, int maxHealth, long shootIntervalMs,
-                        int damage, int projectileSize, BufferedImage image) {
-        super(row, col, image);
+                        int damage, int projectileSize, BufferedImage idleImage,
+                        BufferedImage attackImage, BufferedImage projectileImage) {
+        super(row, col, idleImage);
         this.health = maxHealth;
         this.shootIntervalMs = shootIntervalMs;
         this.damage = damage;
         this.projectileSize = projectileSize;
+        this.attackImage = attackImage;
+        this.projectileImage = projectileImage;
     }
 
     public long getShootIntervalMs() { return shootIntervalMs; }
@@ -26,16 +41,40 @@ public class ShooterPlant extends Plant {
 
     @Override
     public void update(GamePanel game, long deltaMs) {
+        if (attackAnimTimer > 0) {
+            attackAnimTimer = Math.max(0, attackAnimTimer - deltaMs);
+        }
+
+        boolean zombieAhead = game.hasZombieAhead(row, col);
+        if (!zombieAhead) {
+            shootTimer = Math.min(shootTimer + deltaMs, shootIntervalMs);
+            return;
+        }
+
         shootTimer += deltaMs;
         if (shootTimer >= shootIntervalMs) {
             shootTimer -= shootIntervalMs;
+            attackAnimTimer = ATTACK_ANIM_DURATION_MS;
+
             int dir = game.getLawnSide().getProjectileDirection();
             int[] pos = game.getCellPosition(row, col);
             int cellW = game.getCellWidth();
             int cellH = game.getCellHeight();
-            double projX = dir >= 0 ? (pos[0] + cellW) : (pos[0] - projectileSize);
-            double projY = pos[1] + cellH / 2.0 - projectileSize / 2.0;
-            game.addProjectile(new Projectile(projX, projY, row, dir, damage, projectileSize, image));
+            double projX = dir >= 0 ? (pos[0] + cellW * 0.75) : (pos[0] + cellW * 0.25 - projectileSize);
+            double startY = pos[1] + cellH * 0.35 - projectileSize / 2.0;
+            double targetY = pos[1] + cellH * 0.50 - projectileSize / 2.0;
+            game.addProjectile(new Projectile(projX, startY, targetY, row, dir, damage, projectileSize, projectileImage));
+        }
+    }
+
+    @Override
+    public void draw(Graphics2D g, int x, int y, int cellW, int cellH, boolean mirrored) {
+        BufferedImage activeImage = (attackAnimTimer > 0 && attackImage != null) ? attackImage : image;
+        if (activeImage != null) {
+            drawCellImage(g, activeImage, x, y, cellW, cellH, mirrored);
+        } else {
+            g.setColor(new Color(0, 200, 0, 180));
+            g.fillRoundRect(x + 6, y + 6, cellW - 12, cellH - 12, 8, 8);
         }
     }
 }

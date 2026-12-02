@@ -6,9 +6,10 @@ import java.awt.Color;
  */
 public enum ZombieType {
     NORMAL("Normal", 100, 1.0, 20, 1000L, false, null),
-    RUNNER("Runner", 75, 1.85, 15, 900L, false, new Color(225, 50, 50)),
+    RUNNER("Runner", 75, 1.85, 15, 900L, false, null),
     CHOMPER("Chomper", 100, 0.95, 35, 600L, false, new Color(245, 140, 25)),
-    VAULTER("Vaulter", 100, 1.4, 20, 1000L, true, new Color(175, 65, 235));
+    VAULTER("Vaulter", 100, 1.4, 20, 1000L, true, new Color(175, 65, 235)),
+    TANK("Tank", 300, 0.5, 25, 1000L, false, null);
 
     private final String displayName;
     private final int maxHealth;
