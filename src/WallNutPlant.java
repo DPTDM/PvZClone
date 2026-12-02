@@ -4,7 +4,7 @@ import java.awt.image.BufferedImage;
 /**
  * Defensive Wall-nut plant (broccoli) with 5 health-based visual stages.
  */
-public class WallNutPlant extends Plant {
+public class WallNutPlant extends Plant implements Attackable {
     public static final int BASE_MAX_HEALTH = 400;
 
     private int maxHealth;

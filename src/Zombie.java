@@ -1,7 +1,7 @@
 import java.awt.*;
 import java.awt.image.BufferedImage;
 
-public class Zombie {
+public class Zombie implements Attackable {
     private static final long VAULT_DURATION_MS = 420L;
 
     private double x, y;

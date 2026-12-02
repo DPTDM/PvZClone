@@ -1,7 +1,7 @@
 import java.awt.*;
 import java.awt.image.BufferedImage;
 
-public class ShooterPlant extends Plant {
+public class ShooterPlant extends Plant implements Attackable, Activatable {
     private static final long DEFAULT_SHOOT_INTERVAL = 2000L; // 2 seconds
     private static final long ATTACK_ANIM_DURATION_MS = 500L;
 
@@ -47,8 +47,6 @@ public class ShooterPlant extends Plant {
 
         UpgradeManager upgrades = game.getUpgradeManager();
         long effectiveInterval = upgrades != null ? upgrades.getShooterIntervalMs() : shootIntervalMs;
-        int effectiveDamage = upgrades != null ? upgrades.getProjectileDamage() : damage;
-        int pierceCount = upgrades != null ? upgrades.getProjectilePierce() : 0;
 
         boolean zombieAhead = game.hasZombieAhead(row, col);
         if (!zombieAhead) {
@@ -60,19 +58,28 @@ public class ShooterPlant extends Plant {
         if (shootTimer >= effectiveInterval) {
             shootTimer -= effectiveInterval;
             attackAnimTimer = ATTACK_ANIM_DURATION_MS;
-
-            int dir = game.getLawnSide().getProjectileDirection();
-            int[] pos = game.getCellPosition(row, col);
-            int cellW = game.getCellWidth();
-            int cellH = game.getCellHeight();
-            double projX = pos[0] + (cellW - projectileSize) / 2.0;
-            double startY = pos[1] + cellH * 0.15 - projectileSize / 2.0;
-            double apexY = startY - Projectile.DEFAULT_RISE_DISTANCE;
-            Zombie target = game.getNearestZombieAhead(row, col);
-            game.addProjectile(new Projectile(
-                    projX, startY, apexY, row, dir, effectiveDamage, projectileSize,
-                    projectileImage, target, pierceCount));
+            activate(game);
         }
+    }
+
+    @Override
+    public void activate(GamePanel game) {
+        UpgradeManager upgrades = game.getUpgradeManager();
+        int effectiveDamage = upgrades != null ? upgrades.getProjectileDamage() : damage;
+        int pierceCount = upgrades != null ? upgrades.getProjectilePierce() : 0;
+
+        int dir = game.getLawnSide().getProjectileDirection();
+        int[] pos = game.getCellPosition(row, col);
+        int cellW = game.getCellWidth();
+        int cellH = game.getCellHeight();
+        double projX = pos[0] + (cellW - projectileSize) / 2.0;
+        double startY = pos[1] + cellH * 0.15 - projectileSize / 2.0;
+        double apexY = startY - Projectile.DEFAULT_RISE_DISTANCE;
+        Zombie target = game.getNearestZombieAhead(row, col);
+        game.addProjectile(new Projectile(
+                projX, startY, apexY, row, dir, effectiveDamage, projectileSize,
+                projectileImage, target, pierceCount));
+        printActivationMessage("Moonflower", "Launched moon orb (DMG " + effectiveDamage + ")!");
     }
 
     @Override

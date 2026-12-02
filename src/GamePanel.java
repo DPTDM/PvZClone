@@ -335,11 +335,8 @@ public class GamePanel extends JPanel implements ActionListener {
 
         // 4) Harvest bloomed Moonlamp before planting
         if (grid[row][col] instanceof SunFlowerPlant moonlamp && moonlamp.isBloomed()) {
-            int gained = moonlamp.collectSun(gameWindow.getUpgradeManager().getMoonlampSunYield());
-            if (gained > 0) {
-                topBar.setSunCount(topBar.getSunCount() + gained);
-                repaint();
-            }
+            moonlamp.activate(this);
+            repaint();
             return;
         }
 
@@ -353,7 +350,7 @@ public class GamePanel extends JPanel implements ActionListener {
         if (type == null) return;
 
         // Check sun cost
-        if (topBar.getSunCount() < type.getSunCost()) return;
+        if (!gameWindow.getPlayer().canAfford(type.getSunCost())) return;
 
         // Place plant
         Plant plant;
@@ -372,6 +369,7 @@ public class GamePanel extends JPanel implements ActionListener {
         }
 
         grid[row][col] = plant;
+        gameWindow.getPlayer().recordPlantPlaced((Attackable) plant);
         topBar.setSunCount(topBar.getSunCount() - type.getSunCost());
         repaint();
     }

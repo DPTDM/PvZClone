@@ -12,7 +12,7 @@ public class GameWindow extends JFrame {
     public static final int CANVAS_HEIGHT = 577;
 
     private final GameSettings settings = new GameSettings();
-    private final UpgradeManager upgradeManager = new UpgradeManager();
+    private final Player player = new Player("Gardener", settings.getStartingSun());
     private final CardLayout cardLayout;
     private final JPanel containerPanel;
     private final SettingsPanel settingsPanel;
@@ -55,8 +55,12 @@ public class GameWindow extends JFrame {
         return settings;
     }
 
+    public Player getPlayer() {
+        return player;
+    }
+
     public UpgradeManager getUpgradeManager() {
-        return upgradeManager;
+        return player.getUpgradeManager();
     }
 
     public LawnSide getLawnSide() {
@@ -153,6 +157,7 @@ public class GameWindow extends JFrame {
      * Keeps the shared sun count synchronized across both lawns.
      */
     public void syncSunCount(int sunCount, TopBar source) {
+        player.setSun(sunCount);
         if (normalGamePanel.getTopBar() != source) {
             normalGamePanel.getTopBar().applySunCount(sunCount);
         }
@@ -183,21 +188,19 @@ public class GameWindow extends JFrame {
         if (type == null || normalGamePanel.isGameOver() || mirroredGamePanel.isGameOver()) {
             return;
         }
-        TopBar activeBar = getActiveGamePanel().getTopBar();
-        int cost = upgradeManager.getNextCost(type);
-        if (activeBar.getSunCount() < cost) {
+        UpgradeManager upgrades = player.getUpgradeManager();
+        int prevBroccoliMaxHp = upgrades.getBroccoliMaxHealth();
+        if (!player.purchaseUpgrade(type)) {
             return;
         }
-        int prevBroccoliMaxHp = upgradeManager.getBroccoliMaxHealth();
-        upgradeManager.purchase(type);
         if (type == UpgradeManager.UpgradeType.BROCCOLI) {
-            int newMaxHp = upgradeManager.getBroccoliMaxHealth();
+            int newMaxHp = upgrades.getBroccoliMaxHealth();
             if (newMaxHp > prevBroccoliMaxHp) {
                 normalGamePanel.boostBroccoliHealth(newMaxHp);
                 mirroredGamePanel.boostBroccoliHealth(newMaxHp);
             }
         }
-        activeBar.setSunCount(activeBar.getSunCount() - cost);
+        getActiveGamePanel().getTopBar().setSunCount(player.getSun());
         refreshUpgrades();
     }
 
@@ -210,8 +213,8 @@ public class GameWindow extends JFrame {
      * Resets both lawns and starts a fresh match from the Normal lawn.
      */
     public void restartGame() {
-        upgradeManager.reset();
         int startingSun = settings.getStartingSun();
+        player.reset(startingSun);
         normalGamePanel.resetGame(startingSun);
         mirroredGamePanel.resetGame(startingSun);
         refreshUpgrades();
@@ -261,6 +264,7 @@ public class GameWindow extends JFrame {
         this.currentLawnSide = side;
         if (!matchStarted) {
             int startingSun = settings.getStartingSun();
+            player.reset(startingSun);
             normalGamePanel.resetGame(startingSun);
             mirroredGamePanel.resetGame(startingSun);
             matchStarted = true;
