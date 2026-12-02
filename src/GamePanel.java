@@ -102,8 +102,10 @@ public class GamePanel extends JPanel implements ActionListener {
         // Mouse listener for placing plants and collecting suns
         addMouseListener(new MouseAdapter() {
             @Override
-            public void mouseClicked(MouseEvent e) {
-                handleClick(e.getX(), e.getY());
+            public void mousePressed(MouseEvent e) {
+                if (SwingUtilities.isLeftMouseButton(e)) {
+                    handleClick(e.getX(), e.getY());
+                }
             }
         });
 
@@ -346,6 +348,7 @@ public class GamePanel extends JPanel implements ActionListener {
 
         grid[row][col] = plant;
         topBar.setSunCount(topBar.getSunCount() - type.getSunCost());
+        repaint();
     }
 
     private int[] getGridCell(int px, int py) {

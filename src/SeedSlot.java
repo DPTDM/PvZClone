@@ -34,8 +34,8 @@ public class SeedSlot extends JPanel {
             }
 
             @Override
-            public void mouseClicked(MouseEvent e) {
-                if (onClick != null) {
+            public void mousePressed(MouseEvent e) {
+                if (SwingUtilities.isLeftMouseButton(e) && onClick != null) {
                     onClick.run();
                 }
             }

@@ -58,8 +58,8 @@ public class LawnPreviewPanel extends JPanel {
             }
 
             @Override
-            public void mouseClicked(MouseEvent e) {
-                if (onTransfer != null) {
+            public void mousePressed(MouseEvent e) {
+                if (SwingUtilities.isLeftMouseButton(e) && onTransfer != null) {
                     onTransfer.run();
                 }
             }

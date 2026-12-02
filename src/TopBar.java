@@ -129,8 +129,10 @@ public class TopBar extends JPanel {
             }
 
             @Override
-            public void mouseClicked(java.awt.event.MouseEvent e) {
-                toggleShovel();
+            public void mousePressed(java.awt.event.MouseEvent e) {
+                if (SwingUtilities.isLeftMouseButton(e)) {
+                    toggleShovel();
+                }
             }
         });
         rightControls.add(shovelBox);
