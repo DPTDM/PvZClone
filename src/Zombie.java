@@ -3,18 +3,25 @@ import java.awt.image.BufferedImage;
 
 public class Zombie {
     private static final long VAULT_DURATION_MS = 420L;
+    private static final long WALK_FRAME_INTERVAL_MS = 260L;
 
     private double x, y;
     private final int row;
     private final int direction; // -1 left (normal), +1 right (mirrored)
     private final ZombieType type;
     private final BufferedImage image;
+    private final BufferedImage[] walkFrames;
+    private final BufferedImage[] attackFrames;
     private final int maxHealth;
     private int health;
 
     private boolean eating = false;
     private int eatingCol = -1;
     private long eatTimer = 0;
+
+    // Sprite animation state
+    private long animTimerMs = 0;
+    private int animFrame = 0;
 
     // Vaulter state
     private boolean hasVaulted = false;
@@ -35,18 +42,33 @@ public class Zombie {
     }
 
     public Zombie(int row, double x, double y, int direction, ZombieType type, BufferedImage image) {
+        this(row, x, y, direction, type, null, null, image);
+    }
+
+    public Zombie(int row, double x, double y, int direction, ZombieType type,
+                  BufferedImage[] walkFrames, BufferedImage[] attackFrames, BufferedImage fallbackImage) {
         this.row = row;
         this.x = x;
         this.y = y;
         this.direction = direction >= 0 ? 1 : -1;
         this.type = type != null ? type : ZombieType.NORMAL;
-        this.image = image;
+        this.walkFrames = walkFrames;
+        this.attackFrames = attackFrames;
+        this.image = fallbackImage;
         this.maxHealth = this.type.getMaxHealth();
         this.health = this.maxHealth;
     }
 
     public void update(GamePanel game, long deltaMs) {
         bobPhase += deltaMs / 250.0;
+        long frameInterval = eating
+                ? Math.max(180L, type.getEatIntervalMs() / 2)
+                : WALK_FRAME_INTERVAL_MS;
+        animTimerMs += deltaMs;
+        if (animTimerMs >= frameInterval) {
+            animTimerMs %= frameInterval;
+            animFrame = (animFrame + 1) % 2;
+        }
 
         if (vaulting) {
             vaultTimer += deltaMs;
@@ -69,6 +91,8 @@ public class Zombie {
                 } else {
                     eating = false;
                     eatingCol = -1;
+                    animTimerMs = 0;
+                    animFrame = 0;
                 }
             }
             return;
@@ -101,6 +125,8 @@ public class Zombie {
                         eating = true;
                         eatingCol = col;
                         eatTimer = 0;
+                        animTimerMs = 0;
+                        animFrame = 0;
                     }
                 }
             }
@@ -130,13 +156,14 @@ public class Zombie {
             g2d.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.38f));
         }
 
-        if (image != null) {
+        BufferedImage activeImage = getActiveSprite();
+        if (activeImage != null) {
             if (direction < 0) {
-                g2d.drawImage(image, drawX, drawY, drawSize, drawSize, null);
+                g2d.drawImage(activeImage, drawX, drawY, drawSize, drawSize, null);
             } else {
                 // Flip horizontally on mirrored lawn so zombie faces toward the plants
-                g2d.drawImage(image, drawX + drawSize, drawY, drawX, drawY + drawSize,
-                        0, 0, image.getWidth(), image.getHeight(), null);
+                g2d.drawImage(activeImage, drawX + drawSize, drawY, drawX, drawY + drawSize,
+                        0, 0, activeImage.getWidth(), activeImage.getHeight(), null);
             }
         } else {
             Color fallback = type.getTintColor() != null ? type.getTintColor() : new Color(140, 60, 60);
@@ -169,6 +196,17 @@ public class Zombie {
                          new Color(220, 0, 0);
         g.setColor(hpColor);
         g.fillRect(barX, barY, (int) (barWidth * healthPct), barHeight);
+    }
+
+    private BufferedImage getActiveSprite() {
+        BufferedImage[] frames = eating ? attackFrames : walkFrames;
+        if (frames != null && frames.length > 0) {
+            BufferedImage frame = frames[animFrame % frames.length];
+            if (frame != null) {
+                return frame;
+            }
+        }
+        return image;
     }
 
     public double getX() { return x; }

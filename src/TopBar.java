@@ -194,11 +194,8 @@ public class TopBar extends JPanel {
     }
 
     public void clearSelection() {
-        if (selectedSlotIndex >= 0 && selectedSlotIndex < seedSlots.size()) {
-            seedSlots.get(selectedSlotIndex).setSelected(false);
-        }
-        selectedSlotIndex = -1;
-        setShovelSelected(false);
+        applySelectionState(-1, false);
+        gameWindow.syncTopBarSelection(selectedSlotIndex, shovelSelected, this);
     }
 
     public boolean isShovelSelected() {
@@ -206,13 +203,9 @@ public class TopBar extends JPanel {
     }
 
     public void setShovelSelected(boolean selected) {
-        if (selected && selectedSlotIndex >= 0 && selectedSlotIndex < seedSlots.size()) {
-            seedSlots.get(selectedSlotIndex).setSelected(false);
-            selectedSlotIndex = -1;
-        }
-        this.shovelSelected = selected;
-        shovelIcon.setForeground(selected ? new Color(255, 215, 0) : Color.LIGHT_GRAY);
-        shovelBox.repaint();
+        int nextSlot = selected ? -1 : selectedSlotIndex;
+        applySelectionState(nextSlot, selected);
+        gameWindow.syncTopBarSelection(selectedSlotIndex, shovelSelected, this);
     }
 
     public void toggleShovel() {
@@ -223,17 +216,25 @@ public class TopBar extends JPanel {
         SeedSlot slot = seedSlots.get(index);
         if (slot.getPlantType() == null) return;
 
-        setShovelSelected(false);
-        if (selectedSlotIndex == index) {
-            slot.setSelected(false);
-            selectedSlotIndex = -1;
-        } else {
-            if (selectedSlotIndex >= 0 && selectedSlotIndex < seedSlots.size()) {
-                seedSlots.get(selectedSlotIndex).setSelected(false);
-            }
-            selectedSlotIndex = index;
-            slot.setSelected(true);
+        int nextSlot = (selectedSlotIndex == index) ? -1 : index;
+        applySelectionState(nextSlot, false);
+        gameWindow.syncTopBarSelection(selectedSlotIndex, shovelSelected, this);
+    }
+
+    /**
+     * Applies seed slot and shovel selection without re-broadcasting to other panels.
+     */
+    public void applySelectionState(int slotIndex, boolean shovelSelected) {
+        int validSlot = (slotIndex >= 0 && slotIndex < seedSlots.size()
+                && seedSlots.get(slotIndex).getPlantType() != null) ? slotIndex : -1;
+        this.selectedSlotIndex = shovelSelected ? -1 : validSlot;
+        this.shovelSelected = shovelSelected;
+
+        for (int i = 0; i < seedSlots.size(); i++) {
+            seedSlots.get(i).setSelected(i == this.selectedSlotIndex);
         }
+        shovelIcon.setForeground(this.shovelSelected ? new Color(255, 215, 0) : Color.LIGHT_GRAY);
+        shovelBox.repaint();
     }
 
     private JButton createHudButton(String text, int width) {

@@ -1,7 +1,7 @@
 import java.awt.*;
 import java.awt.image.BufferedImage;
 
-public class ShooterPlant extends Plant {
+public class ShooterPlant extends Plant implements Defendable, SpecialAbility {
     private static final long DEFAULT_SHOOT_INTERVAL = 2000L; // 2 seconds
     private static final long ATTACK_ANIM_DURATION_MS = 500L;
 
@@ -41,6 +41,11 @@ public class ShooterPlant extends Plant {
 
     @Override
     public void update(GamePanel game, long deltaMs) {
+        performAction(game, deltaMs);
+    }
+
+    @Override
+    public void performAction(GamePanel game, long deltaMs) {
         if (attackAnimTimer > 0) {
             attackAnimTimer = Math.max(0, attackAnimTimer - deltaMs);
         }
@@ -73,6 +78,18 @@ public class ShooterPlant extends Plant {
                     projX, startY, apexY, row, dir, effectiveDamage, projectileSize,
                     projectileImage, target, pierceCount));
         }
+    }
+
+    @Override
+    public String getActionStatus() {
+        return attackAnimTimer > 0 ? "Attacking" : "Idle";
+    }
+
+    @Override
+    public void triggerSpecial(GamePanel game) {
+        shootTimer = shootIntervalMs;
+        attackAnimTimer = ATTACK_ANIM_DURATION_MS;
+        announceAbility("Moonflower");
     }
 
     @Override

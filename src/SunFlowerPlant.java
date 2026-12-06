@@ -6,7 +6,7 @@ import java.awt.image.BufferedImage;
  * Starts in idle form while charging, switches to bloom form when sun is ready,
  * and waits until clicked before granting sun and restarting its charge cycle.
  */
-public class SunFlowerPlant extends Plant {
+public class SunFlowerPlant extends Plant implements Defendable, SpecialAbility {
     public static final long CHARGE_INTERVAL = 8000; // 8 seconds to bloom
     public static final long AUTO_HARVEST_DELAY_MS = 750;
     public static final int SUN_VALUE = 25;
@@ -28,6 +28,11 @@ public class SunFlowerPlant extends Plant {
 
     @Override
     public void update(GamePanel game, long deltaMs) {
+        performAction(game, deltaMs);
+    }
+
+    @Override
+    public void performAction(GamePanel game, long deltaMs) {
         UpgradeManager upgrades = game.getUpgradeManager();
         if (bloomed) {
             pulsePhase += deltaMs / 300.0;
@@ -51,6 +56,20 @@ public class SunFlowerPlant extends Plant {
             bloomedTimer = 0;
             pulsePhase = 0;
         }
+    }
+
+    @Override
+    public String getActionStatus() {
+        return bloomed ? "Sun Ready" : "Charging";
+    }
+
+    @Override
+    public void triggerSpecial(GamePanel game) {
+        bloomed = true;
+        chargeTimer = CHARGE_INTERVAL;
+        bloomedTimer = 0;
+        pulsePhase = 0;
+        announceAbility("Moonlamp");
     }
 
     public boolean isBloomed() {

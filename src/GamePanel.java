@@ -35,6 +35,7 @@ public class GamePanel extends JPanel implements ActionListener {
     private final List<Projectile> projectiles = new ArrayList<>();
     private final List<Sun> suns = new ArrayList<>();
     private final List<Zombie> zombies = new ArrayList<>();
+    private final LawnMower[] mowers = new LawnMower[GRID_ROWS];
 
     // Game loop
     private final Timer gameTimer;
@@ -57,6 +58,11 @@ public class GamePanel extends JPanel implements ActionListener {
     private BufferedImage moonlampBloomImage;
     private final BufferedImage[] broccoliImages = new BufferedImage[5];
     private final Map<ZombieType, BufferedImage> zombieImages = new EnumMap<>(ZombieType.class);
+    private final Map<ZombieType, BufferedImage[]> zombieWalkFrames = new EnumMap<>(ZombieType.class);
+    private final Map<ZombieType, BufferedImage[]> zombieAttackFrames = new EnumMap<>(ZombieType.class);
+    private BufferedImage mowerIdleImage;
+    private BufferedImage mowerActivatedImage;
+    private BufferedImage[] mowerMoveFrames;
 
     // Game state
     private boolean gameOver = false;
@@ -77,6 +83,7 @@ public class GamePanel extends JPanel implements ActionListener {
         setLayout(new BorderLayout());
         loadLawnImage();
         loadPlantImages();
+        initMowers();
 
         // Top bar HUD with sun counter, seed slots, shovel, restart, settings, and menu button
         this.topBar = new TopBar(gameWindow, GameSettings.SLOT_COUNT);
@@ -140,6 +147,11 @@ public class GamePanel extends JPanel implements ActionListener {
         projectiles.clear();
         suns.clear();
         zombies.clear();
+        for (LawnMower mower : mowers) {
+            if (mower != null) {
+                mower.reset();
+            }
+        }
 
         gameOver = false;
         losingSide = null;
@@ -372,6 +384,7 @@ public class GamePanel extends JPanel implements ActionListener {
         }
 
         grid[row][col] = plant;
+        gameWindow.getPlayer().recordPlantPlaced();
         topBar.setSunCount(topBar.getSunCount() - type.getSunCost());
         repaint();
     }
@@ -407,7 +420,8 @@ public class GamePanel extends JPanel implements ActionListener {
             double startX = dir < 0 ? (panelWidth + 20 + stagger) : (-60 - stagger);
             double startY = GRID_Y_OFFSET + row * GRID_CELL_H;
             ZombieType type = gameWindow.getSettings().pickZombieType(elapsedGameMs, rng);
-            zombies.add(new Zombie(row, startX, startY, dir, type, zombieImages.get(type)));
+            zombies.add(new Zombie(row, startX, startY, dir, type,
+                    zombieWalkFrames.get(type), zombieAttackFrames.get(type), zombieImages.get(type)));
         }
     }
 
@@ -451,9 +465,14 @@ public class GamePanel extends JPanel implements ActionListener {
         // ---- Update plants ----
         for (int r = 0; r < GRID_ROWS; r++) {
             for (int c = 0; c < GRID_COLS; c++) {
-                if (grid[r][c] != null) {
-                    grid[r][c].update(this, deltaMs);
-                    if (grid[r][c].isDead()) {
+                Plant plant = grid[r][c];
+                if (plant != null) {
+                    if (plant instanceof Defendable actionPlant) {
+                        actionPlant.performAction(this, deltaMs);
+                    } else {
+                        plant.update(this, deltaMs);
+                    }
+                    if (plant.isDead()) {
                         grid[r][c] = null;
                     }
                 }
@@ -491,6 +510,21 @@ public class GamePanel extends JPanel implements ActionListener {
             }
         }
 
+        // ---- Update lawn mowers ----
+        for (LawnMower mower : mowers) {
+            if (mower == null) continue;
+            mower.update(deltaMs, panelWidth);
+            if (mower.isMoving()) {
+                Rectangle mowerBounds = mower.getBounds();
+                for (Zombie z : zombies) {
+                    if (z.getRow() == mower.getRow() && !z.isDead()
+                            && mowerBounds.intersects(z.getBounds(GRID_CELL_H))) {
+                        z.takeDamage(z.getHealth() + 9999);
+                    }
+                }
+            }
+        }
+
         // ---- Update zombies ----
         int zombieDrawSize = (int) (GRID_CELL_H * 0.9);
         Iterator<Zombie> zombieIt = zombies.iterator();
@@ -499,15 +533,29 @@ public class GamePanel extends JPanel implements ActionListener {
             z.update(this, deltaMs);
 
             if (z.isDead()) {
+                gameWindow.getPlayer().recordZombieDefeated();
                 zombieIt.remove();
                 continue;
+            }
+
+            // Trigger row's idle lawn mower if zombie reaches it
+            int zRow = z.getRow();
+            LawnMower rowMower = (zRow >= 0 && zRow < mowers.length) ? mowers[zRow] : null;
+            if (rowMower != null && rowMower.isIdle()) {
+                boolean touchedMower = z.getDirection() < 0
+                        ? z.getX() <= rowMower.getX() + rowMower.getWidth() - 8
+                        : z.getX() + zombieDrawSize >= rowMower.getX() + 8;
+                if (touchedMower) {
+                    rowMower.activate();
+                    continue;
+                }
             }
 
             // Check if zombie reached the defended wall edge (game over)
             boolean reachedHouse = z.getDirection() < 0
                     ? z.getX() < gridXOffset - 40
                     : z.getX() + zombieDrawSize > gridXOffset + GRID_COLS * GRID_CELL_W + 40;
-            if (reachedHouse) {
+            if (reachedHouse && (rowMower == null || rowMower.isDone())) {
                 gameWindow.triggerGameOver(lawnSide);
                 return;
             }
@@ -571,6 +619,13 @@ public class GamePanel extends JPanel implements ActionListener {
                     int y = GRID_Y_OFFSET + r * GRID_CELL_H;
                     grid[r][c].draw(g2d, x, y, GRID_CELL_W, GRID_CELL_H, mirrored);
                 }
+            }
+        }
+
+        // Draw lawn mowers
+        for (LawnMower mower : mowers) {
+            if (mower != null) {
+                mower.draw(g2d);
             }
         }
 
@@ -690,6 +745,7 @@ public class GamePanel extends JPanel implements ActionListener {
         }
         BufferedImage normalZombie = loadImage("/assets/Normal_zombie.png", "assets/Normal_zombie.png");
         BufferedImage fastZombie = loadImage("/assets/Fast_zombie.png", "assets/Fast_zombie.png");
+        BufferedImage chomperZombie = loadImage("/assets/Chomper_zombie.png", "assets/Chomper_zombie.png");
         BufferedImage tankZombie = loadImage("/assets/Tank_zombie.png", "assets/Tank_zombie.png");
         BufferedImage baseZombie = loadImage("/assets/zombie.jpg", "assets/zombie.jpg");
         for (ZombieType type : ZombieType.values()) {
@@ -697,6 +753,8 @@ public class GamePanel extends JPanel implements ActionListener {
                 zombieImages.put(type, normalZombie);
             } else if (type == ZombieType.RUNNER && fastZombie != null) {
                 zombieImages.put(type, fastZombie);
+            } else if (type == ZombieType.CHOMPER && chomperZombie != null) {
+                zombieImages.put(type, chomperZombie);
             } else if (type == ZombieType.VAULTER && fastZombie != null) {
                 zombieImages.put(type, tintImage(fastZombie, type.getTintColor(), 0.45f));
             } else if (type == ZombieType.TANK && tankZombie != null) {
@@ -707,6 +765,52 @@ public class GamePanel extends JPanel implements ActionListener {
                         : tintImage(baseZombie, type.getTintColor(), 0.45f));
             }
         }
+
+        registerZombieAnimation(ZombieType.NORMAL,
+                new String[]{"Normal_zombie1.png", "Normal_zombie2.png"},
+                new String[]{"Normal_azombie1.png", "Normal_azombie2.png"});
+        registerZombieAnimation(ZombieType.CHOMPER,
+                new String[]{"Chomper_zombie1.png", "Chomper_zombie2.png"},
+                new String[]{"Chomper_azombie1.png", "Chomper_azombie2.png"});
+        registerZombieAnimation(ZombieType.TANK,
+                new String[]{"Tank_zombie1.png", "Tank_zombie2.png"},
+                new String[]{"Tank_azombie1.png", "Tank_azombie2.png"});
+
+        mowerIdleImage = loadImage("/assets/Mower1.png", "assets/Mower1.png");
+        mowerActivatedImage = loadImage("/assets/Mower2.png", "assets/Mower2.png");
+        mowerMoveFrames = loadFrames(new String[]{"aMower1.png", "aMower2.png"});
+    }
+
+    private void initMowers() {
+        int dir = lawnSide.getProjectileDirection();
+        int mowerW = 62;
+        int mowerH = (int) (GRID_CELL_H * 0.82);
+        double startX = dir >= 0
+                ? (gridXOffset - mowerW - 6)
+                : (gridXOffset + GRID_COLS * GRID_CELL_W + 6);
+        for (int r = 0; r < GRID_ROWS; r++) {
+            double y = GRID_Y_OFFSET + r * GRID_CELL_H + (GRID_CELL_H - mowerH) / 2.0;
+            mowers[r] = new LawnMower(r, startX, y, mowerW, mowerH, dir,
+                    mowerIdleImage, mowerActivatedImage, mowerMoveFrames);
+        }
+    }
+
+    private void registerZombieAnimation(ZombieType type, String[] walkFiles, String[] attackFiles) {
+        BufferedImage[] walk = loadFrames(walkFiles);
+        BufferedImage[] attack = loadFrames(attackFiles);
+        if (walk != null) zombieWalkFrames.put(type, walk);
+        if (attack != null) zombieAttackFrames.put(type, attack);
+    }
+
+    private BufferedImage[] loadFrames(String[] files) {
+        List<BufferedImage> loaded = new ArrayList<>(files.length);
+        for (String file : files) {
+            BufferedImage frame = loadImage("/assets/" + file, "assets/" + file);
+            if (frame != null) {
+                loaded.add(frame);
+            }
+        }
+        return loaded.isEmpty() ? null : loaded.toArray(new BufferedImage[0]);
     }
 
     private BufferedImage tintImage(BufferedImage source, Color tint, float strength) {

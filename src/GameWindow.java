@@ -13,6 +13,7 @@ public class GameWindow extends JFrame {
 
     private final GameSettings settings = new GameSettings();
     private final UpgradeManager upgradeManager = new UpgradeManager();
+    private final Player player = new Player("Gardener", settings.getStartingSun());
     private final CardLayout cardLayout;
     private final JPanel containerPanel;
     private final SettingsPanel settingsPanel;
@@ -25,7 +26,7 @@ public class GameWindow extends JFrame {
     private boolean matchStarted = false;
 
     public GameWindow() {
-        setTitle("Plants vs. Zombies");
+        setTitle("Plants vs. Nightmares");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
         cardLayout = new CardLayout();
@@ -57,6 +58,10 @@ public class GameWindow extends JFrame {
 
     public UpgradeManager getUpgradeManager() {
         return upgradeManager;
+    }
+
+    public Player getPlayer() {
+        return player;
     }
 
     public LawnSide getLawnSide() {
@@ -153,11 +158,24 @@ public class GameWindow extends JFrame {
      * Keeps the shared sun count synchronized across both lawns.
      */
     public void syncSunCount(int sunCount, TopBar source) {
+        player.setSunBalance(sunCount);
         if (normalGamePanel.getTopBar() != source) {
             normalGamePanel.getTopBar().applySunCount(sunCount);
         }
         if (mirroredGamePanel.getTopBar() != source) {
             mirroredGamePanel.getTopBar().applySunCount(sunCount);
+        }
+    }
+
+    /**
+     * Keeps the selected seed slot and shovel state synchronized across both lawns.
+     */
+    public void syncTopBarSelection(int selectedSlotIndex, boolean shovelSelected, TopBar source) {
+        if (normalGamePanel.getTopBar() != source) {
+            normalGamePanel.getTopBar().applySelectionState(selectedSlotIndex, shovelSelected);
+        }
+        if (mirroredGamePanel.getTopBar() != source) {
+            mirroredGamePanel.getTopBar().applySelectionState(selectedSlotIndex, shovelSelected);
         }
     }
 
@@ -212,6 +230,7 @@ public class GameWindow extends JFrame {
     public void restartGame() {
         upgradeManager.reset();
         int startingSun = settings.getStartingSun();
+        player.reset(startingSun);
         normalGamePanel.resetGame(startingSun);
         mirroredGamePanel.resetGame(startingSun);
         refreshUpgrades();

@@ -4,7 +4,7 @@ import java.awt.image.BufferedImage;
 /**
  * Defensive Wall-nut plant (broccoli) with 5 health-based visual stages.
  */
-public class WallNutPlant extends Plant {
+public class WallNutPlant extends Plant implements Defendable {
     public static final int BASE_MAX_HEALTH = 400;
 
     private int maxHealth;
@@ -23,7 +23,18 @@ public class WallNutPlant extends Plant {
 
     @Override
     public void update(GamePanel game, long deltaMs) {
+        performAction(game, deltaMs);
+    }
+
+    @Override
+    public void performAction(GamePanel game, long deltaMs) {
         // Passive defensive plant
+    }
+
+    @Override
+    public String getActionStatus() {
+        int pct = Math.max(0, (int) Math.round((health * 100.0) / maxHealth));
+        return "Defending (" + pct + "% HP)";
     }
 
     @Override
